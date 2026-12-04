@@ -14,7 +14,6 @@ A0, A1, A2 = 3.238, 1.300, 0.266      # growth horizon h = exp(A0 + A1 ln fav + 
 GW, GCAP, DC = -0.176, 0.210, 1.121    # 7-day slope weight, slope cap, drift scale
 SIG, BIAS, SPIKE = 0.711, -2.030, -1.162
 L0, L1, L2, L3, LSIG, L4 = -2.231, 1.110, 0.961, 9.632, 1.051, 2.939  # launches
-BARS = (0.2, 0.4, 0.6)
 
 
 def theil_sen(ys):
@@ -99,23 +98,26 @@ def pick_length(p, lo, hi, draws=2000, top=25):
         dist = nd
     cum = [sum(dist[:k + 1]) for k in range(len(dist))]
     disc = [1 / math.log2(i + 2) for i in range(10)]
+    ideal = [sum(disc[:m]) for m in range(11)]
     rng = random.Random(12345)
-    gain = [0.0] * 11
+    rand = rng.random
+    gain = [0] * 11
     kept = 0
     for _ in range(draws * 3):
-        hit = [rng.random() < v for v in head]
-        u, c = rng.random(), 0
+        hit = [rand() < v for v in head]
+        u, c = rand(), 0
         while c < len(cum) - 1 and cum[c] < u:
             c += 1
         nb = sum(hit) + c
         if not lo <= nb <= hi:
             continue
         kept += 1
-        num = 0.0
+        num, cap = 0.0, min(nb, 10)
         for k in range(1, 11):
-            num += disc[k - 1] * hit[k - 1]
-            sc = num / sum(disc[:max(k, min(nb, 10))])
-            gain[k] += sum(sc >= b for b in BARS)
+            if hit[k - 1]:
+                num += disc[k - 1]
+            sc = num / ideal[k if k > cap else cap]
+            gain[k] += (sc >= 0.2) + (sc >= 0.4) + (sc >= 0.6)
         if kept >= draws:
             break
     return max(range(1, 11), key=lambda k: (gain[k], -k))
